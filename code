@@ -1,0 +1,126 @@
+## import pandas as pd
+import re
+from difflib import get_close_matches
+
+# Load dataset
+df = pd.read_csv(r"C:\Users\KARADKAR VAISHNAVI\Desktop\top_50_health_problems_detailed.csv")
+
+problems = df["Health Problem"].str.lower().tolist()
+symptoms = df["Symptoms"].str.lower().tolist()
+
+body_parts = [
+    "Head", "Chest", "Stomach", "Throat", "Eyes", "Ears", "Back",
+    "Legs", "Arms", "Skin", "Nose", "Mouth", "Other"
+]
+
+trigger_phrases = [
+    "not good", "not okay", "not fine", "not well", "feeling sick", "feeling unwell",
+    "sick", "unwell", "ill", "not feeling good", "bad", "pain", "hurt"
+]
+
+def extract_health_issue(user_input):
+    user_input = user_input.lower()
+    words = re.findall(r'\b\w+\b', user_input)
+
+    for word in words:
+        problem_match = get_close_matches(word, problems, n=1, cutoff=0.7)
+        if problem_match:
+            return problem_match[0]
+
+    for idx, symptom_text in enumerate(symptoms):
+        for word in words:
+            if word in symptom_text:
+                return problems[idx]
+
+    return None
+
+def predict_severity_from_pain(pain_level):
+    if pain_level >= 4:
+        return "Emergency"
+    elif pain_level == 3:
+        return "Medium"
+    else:
+        return "Low"
+
+def get_response(health_problem):
+    row = df[df["Health Problem"].str.lower() == health_problem]
+    if not row.empty:
+        remedies = row.iloc[0]["Home Remedies"]
+        prevention = row.iloc[0]["Prevention"]
+        return remedies, prevention
+    return None, None
+
+def chatbot_session():
+    print("\n🤖 How are you feeling today?")
+    user_input = input("👤 You: ").lower()
+
+    if any(phrase in user_input for phrase in trigger_phrases):
+        print("\n🤖 Let me check what might be troubling you...")
+        print("🤖 Please select the part of your body where you feel discomfort:")
+        for idx, part in enumerate(body_parts, start=1):
+            print(f"{idx}. {part}")
+
+        try:
+            choice = int(input("👤 You (enter number): "))
+            if 1 <= choice <= len(body_parts):
+                selected_part = body_parts[choice - 1].lower()
+                if selected_part == "other":
+                    print("🤖 Please describe the area or your symptoms:")
+                    user_input = input("👤 You: ")
+                else:
+                    print(f"🤖 Please describe the symptoms in your {selected_part}:")
+                    user_input = input("👤 You: ")
+            else:
+                print("🤖 Invalid selection. Proceeding with earlier input.")
+        except ValueError:
+            print("🤖 Invalid input. Proceeding with earlier input.")
+
+        try:
+            print("\n🤖 On a scale of 1 to 5, how would you rate your pain? (1 = mild, 5 = very severe)")
+            pain_level = int(input("👤 You (enter 1–5): "))
+            if not (1 <= pain_level <= 5):
+                print("🤖 Invalid rating. Defaulting to 3 (Medium).")
+                pain_level = 3
+        except ValueError:
+            print("🤖 Invalid input. Defaulting to 3 (Medium).")
+            pain_level = 3
+
+        detected_problem = extract_health_issue(user_input)
+        severity = predict_severity_from_pain(pain_level)
+
+        if detected_problem:
+            remedies, prevention = get_response(detected_problem)
+            print(f"\n🤖 It sounds like you might be experiencing: **{detected_problem.title()}**")
+            print(f"⚠️ Severity Level: **{severity}**")
+
+            if severity == "Low":
+                print(f"💊 Suggested Home Remedies: {remedies}")
+                print(f"🛡️ Prevention Tips: {prevention}")
+            elif severity == "Medium":
+                print("📅 You should book an online appointment with a doctor.")
+            elif severity == "Emergency":
+                print("🚑 Please go to the nearest hospital or call emergency services immediately!")
+        else:
+            print("\n🤖 I'm sorry, I couldn't recognize the issue. Please describe your symptoms more clearly.")
+            print(f"⚠️ Severity Level: **{severity}**")
+
+        # Ask for further issues (simulated buttons)
+        while True:
+            print("\n🤖 Do you have any more health issues to report?")
+            print("1. Yes")
+            print("2. No")
+            user_choice = input("👤 You (enter 1 or 2): ").strip()
+            if user_choice == "1":
+                chatbot_session()
+                break
+            elif user_choice == "2":
+                print("\n🤖 Thank you! Take care and get well soon! 🌼")
+                break
+            else:
+                print("🤖 Please select a valid option: 1 (Yes) or 2 (No)")
+
+# Start the conversation
+print("🤖 Healthcare Chatbot: Hi there! I'm your healthcare assistant.")
+input("👤 You: ")
+
+chatbot_session()
